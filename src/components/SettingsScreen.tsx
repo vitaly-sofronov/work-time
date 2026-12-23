@@ -6,6 +6,7 @@ import { groupByDay } from '../logic';
 import { downloadCsv } from '../csv';
 import { formatDateTimeShort, formatTime, toDayKey } from '../time';
 import { THEME_LIST, type Appearance } from '../theme';
+import { promptInstall, useInstallState } from '../install';
 
 interface Props {
   records: Interval[];
@@ -26,6 +27,7 @@ function formatStamp(iso: string): string {
 export function SettingsScreen({ records }: Props) {
   const settings = useSettings();
   const sync = useSyncState();
+  const install = useInstallState();
   const [form, setForm] = useState(settings.sync);
 
   const configured = isSyncConfigured(settings);
@@ -239,6 +241,25 @@ export function SettingsScreen({ records }: Props) {
           Уведомление приходит, пока приложение открыто (на Android — в установленном приложении, на ПК — даже если
           вкладка в фоне).
         </div>
+      </section>
+
+      <section className="settings-section">
+        <h2>Приложение</h2>
+        {install.installed ? (
+          <div className="hint">Приложение уже установлено — вы открываете его как отдельное приложение.</div>
+        ) : install.canInstall ? (
+          <>
+            <button className="btn btn-accent" onClick={() => void promptInstall()}>
+              Установить приложение
+            </button>
+            <div className="hint">Добавит иконку на главный экран и откроет приложение без адресной строки.</div>
+          </>
+        ) : (
+          <div className="hint">
+            Установка доступна в Chrome и Edge. Нажмите значок установки в адресной строке или откройте меню
+            браузера → «Установить приложение» (на Android — «Добавить на главный экран»).
+          </div>
+        )}
       </section>
 
       <section className="settings-section">

@@ -13,6 +13,13 @@ import { ChartIcon, ClockIcon, ListIcon, SettingsIcon } from './components/icons
 
 type Tab = 'today' | 'history' | 'stats' | 'settings';
 
+const TAB_IDS: Tab[] = ['today', 'history', 'stats', 'settings'];
+
+function tabFromHash(): Tab {
+  const value = window.location.hash.replace(/^#\/?/, '');
+  return (TAB_IDS as string[]).includes(value) ? (value as Tab) : 'today';
+}
+
 const TABS: { id: Tab; label: string; Icon: typeof ClockIcon }[] = [
   { id: 'today', label: 'Сегодня', Icon: ClockIcon },
   { id: 'history', label: 'История', Icon: ListIcon },
@@ -71,16 +78,27 @@ function ForgotDayModal({ active, onClose }: { active: Interval; onClose: () => 
 
 export default function App() {
   const [ready, setReady] = useState(false);
-  const [tab, setTab] = useState<Tab>('today');
+  const [tab, setTabState] = useState<Tab>(() => tabFromHash());
   const [forgotDismissed, setForgotDismissed] = useState(false);
   const records = useRecords();
   useReminders();
+
+  const setTab = (next: Tab) => {
+    setTabState(next);
+    window.history.replaceState(null, '', `#${next}`);
+  };
 
   useEffect(() => {
     initStore().then(() => {
       setReady(true);
       initSync();
     });
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = () => setTabState(tabFromHash());
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
   if (!ready) {
