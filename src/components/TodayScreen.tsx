@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Interval } from '../types';
 import { useNow } from '../hooks';
 import { activeInterval, durationMs, recordsOfDay, totalsOf } from '../logic';
@@ -11,6 +12,7 @@ import {
   formatTime,
   toDayKey,
 } from '../time';
+import { EditIntervalModal, type EditorState } from './EditIntervalModal';
 
 interface Props {
   records: Interval[];
@@ -18,6 +20,7 @@ interface Props {
 
 export function TodayScreen({ records }: Props) {
   const now = useNow(1000);
+  const [editor, setEditor] = useState<EditorState | null>(null);
   const todayKey = toDayKey(new Date(now));
   const active = activeInterval(records);
   const todayRecords = recordsOfDay(records, todayKey);
@@ -62,8 +65,8 @@ export function TodayScreen({ records }: Props) {
 
       {active && activeDuration > 14 * 3600000 && (
         <div className="hint-warn">
-          Смена идёт уже {formatDuration(activeDuration)}. Если забыли нажать «Ушёл» — поправьте время в разделе
-          «История».
+          {active.kind === 'work' ? 'Смена' : 'Перерыв'} идёт уже {formatDuration(activeDuration)}. Если забыли
+          нажать «Ушёл» — нажмите на запись ниже и поправьте время.
         </div>
       )}
 
@@ -102,17 +105,23 @@ export function TodayScreen({ records }: Props) {
         ) : (
           <div className="card">
             {todayRecords.map((r) => (
-              <div key={r.id} className="interval-row static">
+              <button
+                key={r.id}
+                className="interval-row"
+                onClick={() => setEditor({ dayKey: todayKey, kind: r.kind, record: r })}
+              >
                 <span className={`badge badge-${r.kind}`}>{r.kind === 'work' ? 'Работа' : 'Обед'}</span>
                 <span className="interval-time">
                   {formatTime(r.startedAt)} — {r.endedAt ? formatTime(r.endedAt) : 'сейчас'}
                 </span>
                 <span className="interval-dur">{formatDuration(durationMs(r, now))}</span>
-              </div>
+              </button>
             ))}
           </div>
         )}
       </section>
+
+      {editor && <EditIntervalModal initial={editor} onClose={() => setEditor(null)} />}
     </div>
   );
 }

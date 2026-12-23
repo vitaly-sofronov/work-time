@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Interval } from '../types';
 import { useNow } from '../hooks';
 import { durationMs, groupByDay } from '../logic';
-import { formatDayTitle, formatDuration, formatTime, plural } from '../time';
+import { formatDayTitle, formatDuration, formatTime, plural, toDayKey } from '../time';
 import { EditIntervalModal, type EditorState } from './EditIntervalModal';
 import { PlusIcon } from './icons';
 
@@ -20,11 +20,21 @@ export function HistoryScreen({ records }: Props) {
 
   return (
     <div>
-      <header className="page-head">
-        <h1 className="page-title">История</h1>
-        <div className="page-sub">
-          {workedDays} {plural(workedDays, ['день', 'дня', 'дней'])} · {formatDuration(totalWork)}
+      <header className="page-head with-action">
+        <div>
+          <h1 className="page-title">История</h1>
+          <div className="page-sub">
+            {workedDays} {plural(workedDays, ['день', 'дня', 'дней'])} · {formatDuration(totalWork)}
+          </div>
         </div>
+        <button
+          className="icon-btn"
+          aria-label="Добавить запись"
+          title="Добавить запись"
+          onClick={() => setEditor({ dayKey: toDayKey(new Date()), kind: 'work' })}
+        >
+          <PlusIcon size={20} />
+        </button>
       </header>
 
       {groups.length === 0 ? (

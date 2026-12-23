@@ -9,6 +9,20 @@ let loaded = false;
 const listeners = new Set<() => void>();
 const changeListeners = new Set<() => void>();
 
+/** Синхронизация между открытыми вкладками одного браузера */
+const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('work-time') : null;
+
+async function reloadFromDb(): Promise<void> {
+  records = await dbGetAll();
+  emit(false);
+}
+
+if (channel) {
+  channel.onmessage = () => {
+    void reloadFromDb();
+  };
+}
+
 export function subscribeStore(cb: () => void): () => void {
   listeners.add(cb);
   return () => {
@@ -65,6 +79,7 @@ async function commit(updated: Interval[], notifyChange = true): Promise<void> {
   const rest = records.filter((r) => !byId.has(r.id));
   records = [...rest, ...updated];
   emit(notifyChange);
+  channel?.postMessage('changed');
 }
 
 function endRecord(active: Interval, nowMs: number): Interval {
@@ -122,4 +137,5 @@ export async function applyRemoteRecords(merged: Interval[]): Promise<void> {
   await dbBulkPut(changed);
   records = merged;
   emit(false);
+  if (changed.length) channel?.postMessage('changed');
 }

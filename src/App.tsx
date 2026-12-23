@@ -40,15 +40,17 @@ function ForgotDayModal({ active, onClose }: { active: Interval; onClose: () => 
     onClose();
   };
 
-  const label = active.kind === 'work' ? 'Смена' : 'Перерыв';
+  const isWork = active.kind === 'work';
+  const label = isWork ? 'Смена' : 'Перерыв';
   return (
     <div className="modal-backdrop">
       <div className="sheet" role="dialog" aria-modal="true">
         <div className="sheet-head">
-          <h2>{label} не закрыта</h2>
+          <h2>{isWork ? 'Смена не закрыта' : 'Перерыв не закрыт'}</h2>
         </div>
         <p className="sheet-text">
-          {label} от {formatDateTimeShort(active.startedAt)} всё ещё открыта. Закрыть её в конце рабочего дня?
+          {label} от {formatDateTimeShort(active.startedAt)} всё ещё {isWork ? 'открыта' : 'открыт'}. Закрыть{' '}
+          {isWork ? 'её' : 'его'} в конце рабочего дня?
         </p>
         <label className="field">
           <span>Время окончания</span>

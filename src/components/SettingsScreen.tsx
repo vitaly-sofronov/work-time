@@ -33,6 +33,8 @@ export function SettingsScreen({ records }: Props) {
 
   const notificationDenied =
     settings.reminderEnabled && 'Notification' in window && Notification.permission === 'denied';
+  const notificationPending =
+    settings.reminderEnabled && 'Notification' in window && Notification.permission === 'default';
 
   const handleSaveSync = async () => {
     const next = {
@@ -71,6 +73,9 @@ export function SettingsScreen({ records }: Props) {
               max={24}
               step={0.5}
               defaultValue={settings.normHours}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+              }}
               onBlur={(e) => {
                 const v = Math.min(24, Math.max(0, Number(e.target.value) || 0));
                 e.target.value = String(v);
@@ -176,6 +181,9 @@ export function SettingsScreen({ records }: Props) {
           />
         </label>
         {notificationDenied && <div className="hint error-text">Уведомления запрещены в настройках браузера.</div>}
+        {notificationPending && (
+          <div className="hint error-text">Разрешение на уведомления не выдано — включите его в настройках сайта.</div>
+        )}
         {settings.reminderEnabled && !('Notification' in window) && (
           <div className="hint">Браузер не поддерживает уведомления — напоминание появится при следующем открытии.</div>
         )}

@@ -107,6 +107,13 @@ input:focus-visible {
   margin-bottom: 18px;
 }
 
+.page-head.with-action {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
 .page-title {
   font-size: 28px;
   font-weight: 700;

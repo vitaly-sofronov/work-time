@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useSettings } from './settings';
 import { activeInterval } from './logic';
-import { getRecords } from './store';
+import { getRecords, subscribeStore } from './store';
 import { toDayKey } from './time';
 
 /** Напоминание «смена не закрыта» через Notification API, пока приложение открыто */
@@ -26,8 +26,12 @@ export function useReminders(): void {
         tag: 'work-time-reminder',
       });
     };
+    const unsubscribe = subscribeStore(tick);
     tick();
     const id = window.setInterval(tick, 20000);
-    return () => window.clearInterval(id);
+    return () => {
+      unsubscribe();
+      window.clearInterval(id);
+    };
   }, [settings.reminderEnabled, settings.reminderTime]);
 }
