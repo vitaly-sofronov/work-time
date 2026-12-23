@@ -5,10 +5,17 @@ import { isSyncConfigured, saveSettings, useSettings } from '../settings';
 import { groupByDay } from '../logic';
 import { downloadCsv } from '../csv';
 import { formatDateTimeShort, formatTime, toDayKey } from '../time';
+import { THEME_LIST, type Appearance } from '../theme';
 
 interface Props {
   records: Interval[];
 }
+
+const APPEARANCE_OPTIONS: { id: Appearance; label: string }[] = [
+  { id: 'auto', label: 'Система' },
+  { id: 'light', label: 'Светлая' },
+  { id: 'dark', label: 'Тёмная' },
+];
 
 function formatStamp(iso: string): string {
   const d = new Date(iso);
@@ -59,8 +66,49 @@ export function SettingsScreen({ records }: Props) {
     <div>
       <header className="page-head">
         <h1 className="page-title">Настройки</h1>
-        <div className="page-sub">Норма, синхронизация и данные</div>
+        <div className="page-sub">Тема, норма, синхронизация и данные</div>
       </header>
+
+      <section className="settings-section">
+        <h2>Внешний вид</h2>
+        <div className="segmented">
+          {APPEARANCE_OPTIONS.map((a) => (
+            <button
+              key={a.id}
+              className={settings.appearance === a.id ? 'active' : ''}
+              onClick={() => saveSettings({ ...settings, appearance: a.id })}
+            >
+              {a.label}
+            </button>
+          ))}
+        </div>
+        <div className="theme-grid" role="radiogroup" aria-label="Цветовая схема">
+          {THEME_LIST.map((t) => {
+            const selected = settings.theme === t.id;
+            return (
+              <button
+                key={t.id}
+                role="radio"
+                aria-checked={selected}
+                title={t.description}
+                className={`theme-option ${selected ? 'active' : ''}`}
+                onClick={() => saveSettings({ ...settings, theme: t.id })}
+              >
+                <span className="theme-swatch" style={{ background: t.light.bg }}>
+                  <i style={{ background: t.light.accent }} />
+                  <i style={{ background: t.light.amber }} />
+                  <i style={{ background: t.light.primary }} />
+                </span>
+                <span className="theme-name">{t.name}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="hint">
+          Схема применяется сразу. При выборе «Система» светлая или тёмная версия включается по настройке
+          устройства.
+        </div>
+      </section>
 
       <section className="settings-section">
         <h2>Учёт</h2>

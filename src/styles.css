@@ -1,39 +1,45 @@
+/* Значения по умолчанию — тема «Графит и мята» (светлая).
+   Актуальная палитра выставляется из src/theme.ts через CSS-переменные на :root. */
 :root {
   color-scheme: light dark;
-  --bg: #f4f5f7;
+  --bg: #f2f4f7;
   --surface: #ffffff;
-  --surface-2: #f1f3f5;
-  --text: #14181f;
-  --text-2: #667085;
-  --border: #e4e7ec;
-  --accent: #16a34a;
-  --accent-soft: #dcfce7;
+  --surface-2: #e9edf2;
+  --text: #14191f;
+  --text-2: #5f6b78;
+  --border: #dde3ea;
+  --accent: #047857;
+  --accent-soft: #d7f3e8;
   --amber: #b45309;
-  --amber-soft: #fef3c7;
+  --amber-soft: #fef0d6;
   --danger: #dc2626;
   --danger-soft: #fee2e2;
-  --primary: #111827;
+  --primary: #1f2937;
   --primary-text: #ffffff;
+  --cta-bg: #047857;
+  --cta-text: #ffffff;
   --radius: 22px;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 8px 24px rgba(16, 24, 40, 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0c0e12;
-    --surface: #151921;
-    --surface-2: #1e2430;
-    --text: #eef1f6;
-    --text-2: #94a3b8;
-    --border: #262d3a;
-    --accent: #22c55e;
-    --accent-soft: rgba(34, 197, 94, 0.16);
+    --bg: #0c1116;
+    --surface: #141b22;
+    --surface-2: #1c2630;
+    --text: #e8eef4;
+    --text-2: #8fa0b0;
+    --border: #25323e;
+    --accent: #34d399;
+    --accent-soft: rgba(52, 211, 153, 0.15);
     --amber: #fbbf24;
     --amber-soft: rgba(251, 191, 36, 0.14);
     --danger: #f87171;
     --danger-soft: rgba(248, 113, 113, 0.14);
-    --primary: #eef1f6;
-    --primary-text: #0c0e12;
+    --primary: #e8eef4;
+    --primary-text: #0c1116;
+    --cta-bg: #34d399;
+    --cta-text: #06251a;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
   }
 }
@@ -233,8 +239,8 @@ input:focus-visible {
 }
 
 .btn-accent {
-  background: var(--accent);
-  color: #fff;
+  background: var(--cta-bg);
+  color: var(--cta-text);
 }
 
 .btn-primary {
@@ -689,6 +695,64 @@ button.interval-row:hover {
   height: 18px;
   accent-color: var(--accent);
   flex-shrink: 0;
+}
+
+.settings-section .segmented {
+  margin-bottom: 0;
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  background: var(--surface-2);
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  padding: 9px 10px;
+  text-align: left;
+  color: var(--text);
+}
+
+.theme-option:hover {
+  filter: brightness(0.98);
+}
+
+.theme-option.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.theme-swatch {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  border: 1px solid rgba(127, 127, 127, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.theme-swatch i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.theme-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .sync-row {
