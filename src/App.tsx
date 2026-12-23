@@ -1,0 +1,116 @@
+import { useEffect, useState } from 'react';
+import type { Interval } from './types';
+import { initStore, saveInterval, useRecords } from './store';
+import { initSync } from './sync';
+import { useReminders } from './reminders';
+import { activeInterval } from './logic';
+import { dayKeyOfIso, formatDateTimeShort, parseDayKey, toDayKey } from './time';
+import { TodayScreen } from './components/TodayScreen';
+import { HistoryScreen } from './components/HistoryScreen';
+import { StatsScreen } from './components/StatsScreen';
+import { SettingsScreen } from './components/SettingsScreen';
+import { ChartIcon, ClockIcon, ListIcon, SettingsIcon } from './components/icons';
+
+type Tab = 'today' | 'history' | 'stats' | 'settings';
+
+const TABS: { id: Tab; label: string; Icon: typeof ClockIcon }[] = [
+  { id: 'today', label: 'Сегодня', Icon: ClockIcon },
+  { id: 'history', label: 'История', Icon: ListIcon },
+  { id: 'stats', label: 'Статистика', Icon: ChartIcon },
+  { id: 'settings', label: 'Настройки', Icon: SettingsIcon },
+];
+
+function ForgotDayModal({ active, onClose }: { active: Interval; onClose: () => void }) {
+  const day = dayKeyOfIso(active.startedAt);
+  const startMs = Date.parse(active.startedAt);
+  const d = parseDayKey(day);
+  const sixPm = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 18, 0).getTime();
+  const [endTime, setEndTime] = useState(sixPm > startMs ? '18:00' : '23:59');
+
+  const handleClose = async () => {
+    const [hh, mm] = endTime.split(':').map(Number);
+    let end = new Date(d.getFullYear(), d.getMonth(), d.getDate(), hh, mm);
+    if (end.getTime() <= startMs) {
+      end = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59);
+    }
+    if (end.getTime() <= startMs) {
+      end = new Date(startMs + 60000);
+    }
+    await saveInterval({ ...active, endedAt: end.toISOString() });
+    onClose();
+  };
+
+  const label = active.kind === 'work' ? 'Смена' : 'Перерыв';
+  return (
+    <div className="modal-backdrop">
+      <div className="sheet" role="dialog" aria-modal="true">
+        <div className="sheet-head">
+          <h2>{label} не закрыта</h2>
+        </div>
+        <p className="sheet-text">
+          {label} от {formatDateTimeShort(active.startedAt)} всё ещё открыта. Закрыть её в конце рабочего дня?
+        </p>
+        <label className="field">
+          <span>Время окончания</span>
+          <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} />
+        </label>
+        <div className="sheet-actions">
+          <button className="btn btn-accent" onClick={() => void handleClose()}>
+            Закрыть день
+          </button>
+          <button className="btn btn-ghost" onClick={onClose}>
+            Оставить открытой
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  const [ready, setReady] = useState(false);
+  const [tab, setTab] = useState<Tab>('today');
+  const [forgotDismissed, setForgotDismissed] = useState(false);
+  const records = useRecords();
+  useReminders();
+
+  useEffect(() => {
+    initStore().then(() => {
+      setReady(true);
+      initSync();
+    });
+  }, []);
+
+  if (!ready) {
+    return (
+      <div className="app">
+        <div className="loader">Загрузка…</div>
+      </div>
+    );
+  }
+
+  const active = activeInterval(records);
+  const showForgot = Boolean(active && !forgotDismissed && dayKeyOfIso(active.startedAt) !== toDayKey(new Date()));
+
+  return (
+    <div className="app">
+      <main className="app-main">
+        {tab === 'today' && <TodayScreen records={records} />}
+        {tab === 'history' && <HistoryScreen records={records} />}
+        {tab === 'stats' && <StatsScreen records={records} />}
+        {tab === 'settings' && <SettingsScreen records={records} />}
+      </main>
+
+      <nav className="nav">
+        {TABS.map((t) => (
+          <button key={t.id} className={`nav-btn ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
+            <t.Icon size={22} />
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </nav>
+
+      {showForgot && active && <ForgotDayModal active={active} onClose={() => setForgotDismissed(true)} />}
+    </div>
+  );
+}
