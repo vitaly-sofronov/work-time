@@ -14,6 +14,11 @@ syncTheme();
 subscribeSettings(syncTheme);
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncTheme);
 
+// Просим браузер не вытеснять локальные данные при нехватке места
+if (navigator.storage && typeof navigator.storage.persist === 'function') {
+  void navigator.storage.persist().catch(() => {});
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

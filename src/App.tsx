@@ -4,6 +4,7 @@ import { initStore, saveInterval, useRecords } from './store';
 import { initSync } from './sync';
 import { useReminders } from './reminders';
 import { activeInterval } from './logic';
+import { undoDelete, useUndoState } from './undo';
 import { dayKeyOfIso, formatDateTimeShort, parseDayKey, toDayKey } from './time';
 import { TodayScreen } from './components/TodayScreen';
 import { HistoryScreen } from './components/HistoryScreen';
@@ -76,6 +77,17 @@ function ForgotDayModal({ active, onClose }: { active: Interval; onClose: () => 
   );
 }
 
+function UndoToast() {
+  const undo = useUndoState();
+  if (!undo.id) return null;
+  return (
+    <div className="undo-toast" role="status">
+      <span>{undo.label}</span>
+      <button onClick={() => void undoDelete()}>Отменить</button>
+    </div>
+  );
+}
+
 export default function App() {
   const [ready, setReady] = useState(false);
   const [tab, setTabState] = useState<Tab>(() => tabFromHash());
@@ -115,7 +127,7 @@ export default function App() {
   return (
     <div className="app">
       <main className="app-main">
-        {tab === 'today' && <TodayScreen records={records} />}
+        {tab === 'today' && <TodayScreen records={records} onOpenSettings={() => setTab('settings')} />}
         {tab === 'history' && <HistoryScreen records={records} />}
         {tab === 'stats' && <StatsScreen records={records} />}
         {tab === 'settings' && <SettingsScreen records={records} />}
@@ -130,6 +142,7 @@ export default function App() {
         ))}
       </nav>
 
+      <UndoToast />
       {showForgot && active && <ForgotDayModal active={active} onClose={() => setForgotDismissed(true)} />}
     </div>
   );

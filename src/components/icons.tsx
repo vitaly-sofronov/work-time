@@ -83,3 +83,11 @@ export function ChevronRightIcon({ size = 20 }: IconProps) {
     </svg>
   );
 }
+
+export function CloudIcon({ size = 14 }: IconProps) {
+  return (
+    <svg {...svgProps(size)}>
+      <path d="M7 18h9a4 4 0 0 0 .8-7.9A6 6 0 0 0 5.2 9.3 4.5 4.5 0 0 0 7 18Z" />
+    </svg>
+  );
+}

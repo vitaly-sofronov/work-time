@@ -29,6 +29,10 @@ let state: SyncState = {
 let inited = false;
 let inFlight: Promise<void> | null = null;
 let debounceTimer: number | undefined;
+let retryTimer: number | undefined;
+let retryAttempt = 0;
+/** Есть локальные изменения, которые ещё не подтверждены облаком */
+let pending = false;
 
 function setState(next: SyncState): void {
   state = next;
@@ -50,6 +54,25 @@ export function useSyncState(): SyncState {
     },
     getSyncState,
   );
+}
+
+function clearRetry(): void {
+  if (retryTimer !== undefined) {
+    window.clearTimeout(retryTimer);
+    retryTimer = undefined;
+  }
+  retryAttempt = 0;
+}
+
+function scheduleRetry(): void {
+  if (retryTimer !== undefined || !isSyncConfigured()) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  const delay = Math.min(60000, 4000 * 2 ** retryAttempt);
+  retryAttempt = Math.min(retryAttempt + 1, 4);
+  retryTimer = window.setTimeout(() => {
+    retryTimer = undefined;
+    void syncNow();
+  }, delay);
 }
 
 function contentsUrl(s: SyncConfig): string {
@@ -88,8 +111,8 @@ interface RemoteFile {
   fingerprint: string;
 }
 
-async function pull(s: SyncConfig): Promise<RemoteFile> {
-  const res = await fetch(contentsUrl(s), { headers: headers(s), cache: 'no-store' });
+async function pull(s: SyncConfig, keepalive: boolean): Promise<RemoteFile> {
+  const res = await fetch(contentsUrl(s), { headers: headers(s), cache: 'no-store', keepalive });
   if (res.status === 404) return { sha: null, records: [], fingerprint: recordsFingerprint([]) };
   if (!res.ok) throw new HttpError(res.status);
   const json = (await res.json()) as { content?: string; sha?: string };
@@ -102,7 +125,7 @@ async function pull(s: SyncConfig): Promise<RemoteFile> {
   return { sha: json.sha ?? null, records, fingerprint: recordsFingerprint(records) };
 }
 
-async function push(s: SyncConfig, merged: Interval[], sha: string | null): Promise<void> {
+async function push(s: SyncConfig, merged: Interval[], sha: string | null, keepalive: boolean): Promise<void> {
   const payload = JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), records: merged });
   const body: Record<string, unknown> = {
     message: `sync: ${new Date().toISOString()}`,
@@ -113,12 +136,18 @@ async function push(s: SyncConfig, merged: Interval[], sha: string | null): Prom
     method: 'PUT',
     headers: { ...headers(s), 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    keepalive,
   });
   if (!res.ok) throw new HttpError(res.status);
 }
 
 function isConflict(err: unknown): boolean {
   return err instanceof HttpError && (err.status === 409 || err.status === 422);
+}
+
+function isTransient(err: unknown): boolean {
+  if (!(err instanceof HttpError)) return true;
+  return err.status >= 500 || err.status === 408 || err.status === 429 || err.status === 409 || err.status === 422;
 }
 
 export function describeSyncError(err: unknown): string {
@@ -133,26 +162,29 @@ export function describeSyncError(err: unknown): string {
   return 'Нет связи с GitHub';
 }
 
-async function doSync(): Promise<void> {
+async function doSync(keepalive: boolean): Promise<void> {
   const s = getSettings().sync;
   if (!isSyncConfigured()) {
     setState({ status: 'off', lastSyncAt: state.lastSyncAt });
     return;
   }
+  pending = false;
   setState({ status: 'syncing', lastSyncAt: state.lastSyncAt });
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const remote = await pull(s);
+      const remote = await pull(s, keepalive);
       const merged = mergeRecords(getRecords(), remote.records);
       await applyRemoteRecords(merged);
       if (recordsFingerprint(merged) !== remote.fingerprint) {
-        await push(s, merged, remote.sha);
+        await push(s, merged, remote.sha, keepalive);
       }
+      clearRetry();
       setState({ status: 'ok', lastSyncAt: new Date().toISOString() });
       return;
     } catch (err) {
       if (isConflict(err) && attempt < 2) continue;
       setState({ status: 'error', message: describeSyncError(err), lastSyncAt: state.lastSyncAt });
+      if (isTransient(err)) scheduleRetry();
       return;
     }
   }
@@ -161,12 +193,25 @@ async function doSync(): Promise<void> {
     message: 'Не удалось разрешить конфликт — попробуйте ещё раз',
     lastSyncAt: state.lastSyncAt,
   });
+  scheduleRetry();
 }
 
-export function syncNow(): Promise<void> {
+export function syncNow(keepalive = false): Promise<void> {
+  if (retryTimer !== undefined) {
+    window.clearTimeout(retryTimer);
+    retryTimer = undefined;
+  }
   if (!inFlight) {
-    inFlight = doSync().finally(() => {
+    inFlight = doSync(keepalive).finally(() => {
       inFlight = null;
+      if (pending && isSyncConfigured()) {
+        // во время синхронизации появились новые изменения — отправим их следом
+        window.clearTimeout(debounceTimer);
+        debounceTimer = window.setTimeout(() => {
+          debounceTimer = undefined;
+          void syncNow();
+        }, 400);
+      }
     });
   }
   return inFlight;
@@ -174,10 +219,20 @@ export function syncNow(): Promise<void> {
 
 export function scheduleSync(): void {
   if (!isSyncConfigured()) return;
+  pending = true;
   window.clearTimeout(debounceTimer);
   debounceTimer = window.setTimeout(() => {
+    debounceTimer = undefined;
     void syncNow();
-  }, 1500);
+  }, 600);
+}
+
+/** Дослать несохранённые изменения прямо сейчас (используется при уходе со страницы) */
+export function flushSync(): void {
+  if (!pending || !isSyncConfigured() || inFlight) return;
+  window.clearTimeout(debounceTimer);
+  debounceTimer = undefined;
+  void syncNow(true);
 }
 
 export function initSync(): void {
@@ -189,10 +244,13 @@ export function initSync(): void {
   });
   onChange(scheduleSync);
   window.addEventListener('online', () => {
+    clearRetry();
     void syncNow();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void syncNow();
+    else flushSync();
   });
+  window.addEventListener('pagehide', flushSync);
   void syncNow();
 }

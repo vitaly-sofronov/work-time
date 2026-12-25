@@ -126,6 +126,32 @@ export async function deleteInterval(id: string): Promise<void> {
   await commit([{ ...rec, deletedAt: ts, updatedAt: ts }]);
 }
 
+export async function restoreInterval(id: string): Promise<void> {
+  const rec = records.find((r) => r.id === id);
+  if (!rec || !rec.deletedAt) return;
+  await commit([{ ...rec, deletedAt: null, updatedAt: new Date().toISOString() }]);
+}
+
+/** Импорт записей из резервной копии: слияние по id, побеждает более поздняя запись */
+export async function importRecords(imported: Interval[]): Promise<{ added: number; updated: number }> {
+  const current = new Map(records.map((r) => [r.id, r]));
+  let added = 0;
+  let updated = 0;
+  const changed: Interval[] = [];
+  for (const rec of imported) {
+    const cur = current.get(rec.id);
+    if (!cur) {
+      changed.push(rec);
+      added++;
+    } else if (rec.updatedAt > cur.updatedAt && !recordEquals(cur, rec)) {
+      changed.push(rec);
+      updated++;
+    }
+  }
+  if (changed.length) await commit(changed);
+  return { added, updated };
+}
+
 /** Применяет результат слияния с облаком: изменённые записи пишутся в базу */
 export async function applyRemoteRecords(merged: Interval[]): Promise<void> {
   const current = new Map(records.map((r) => [r.id, r]));

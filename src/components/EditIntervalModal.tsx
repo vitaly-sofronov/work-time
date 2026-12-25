@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Interval, IntervalKind } from '../types';
 import { deleteInterval, saveInterval } from '../store';
+import { showUndo } from '../undo';
 import { dayKeyOfIso, formatTime } from '../time';
 import { CloseIcon } from './icons';
 
@@ -25,31 +26,48 @@ export function EditIntervalModal({ initial, onClose }: Props) {
   const rec = initial.record;
   const wasActive = Boolean(rec && rec.endedAt === null);
 
+  const initialDate = rec ? dayKeyOfIso(rec.startedAt) : initial.dayKey;
+  const initialStart = rec ? formatTime(rec.startedAt) : '09:00';
+  const initialEnd = rec?.endedAt ? formatTime(rec.endedAt) : formatTime(new Date());
+
   const [kind, setKind] = useState<IntervalKind>(rec?.kind ?? initial.kind);
-  const [date, setDate] = useState(rec ? dayKeyOfIso(rec.startedAt) : initial.dayKey);
-  const [start, setStart] = useState(rec ? formatTime(rec.startedAt) : '09:00');
-  const [end, setEnd] = useState(rec?.endedAt ? formatTime(rec.endedAt) : formatTime(new Date()));
+  const [date, setDate] = useState(initialDate);
+  const [start, setStart] = useState(initialStart);
+  const [end, setEnd] = useState(initialEnd);
   const [ongoing, setOngoing] = useState(wasActive);
   const [note, setNote] = useState(rec?.note ?? '');
   const [error, setError] = useState('');
 
-  const crossMidnight = !ongoing && Boolean(start && end && end <= start);
+  const timesChanged = !rec || date !== initialDate || start !== initialStart || end !== initialEnd;
+  const crossMidnight = timesChanged && !ongoing && Boolean(start && end && end <= start);
 
   const handleSave = async () => {
     if (!date || !start || (!ongoing && !end)) {
       setError('Заполните дату и время');
       return;
     }
-    const startDate = combine(date, start);
-    let endDate: Date | null = null;
-    if (!ongoing) {
-      endDate = combine(date, end, end <= start ? 1 : 0);
+    // Если дату/время не трогали, сохраняем исходные метки времени с точностью до секунд
+    const timesUntouched =
+      Boolean(rec) && date === initialDate && start === initialStart && end === initialEnd && ongoing === wasActive;
+    let startedAt: string;
+    let endedAt: string | null;
+    if (rec && timesUntouched) {
+      startedAt = rec.startedAt;
+      endedAt = rec.endedAt;
+    } else {
+      const startDate = combine(date, start);
+      let endDate: Date | null = null;
+      if (!ongoing) {
+        endDate = combine(date, end, end <= start ? 1 : 0);
+      }
+      startedAt = startDate.toISOString();
+      endedAt = endDate ? endDate.toISOString() : null;
     }
     const record: Interval = {
       id: rec?.id ?? crypto.randomUUID(),
       kind,
-      startedAt: startDate.toISOString(),
-      endedAt: endDate ? endDate.toISOString() : null,
+      startedAt,
+      endedAt,
       ...(note.trim() ? { note: note.trim() } : {}),
       updatedAt: new Date().toISOString(),
     };
@@ -59,8 +77,9 @@ export function EditIntervalModal({ initial, onClose }: Props) {
 
   const handleDelete = async () => {
     if (!rec) return;
-    if (!window.confirm('Удалить эту запись?')) return;
+    if (!window.confirm('Удалить запись? Её можно будет вернуть из корзины в Настройках.')) return;
     await deleteInterval(rec.id);
+    showUndo(rec.id);
     onClose();
   };
 
@@ -127,8 +146,8 @@ export function EditIntervalModal({ initial, onClose }: Props) {
             Сохранить
           </button>
           {rec && (
-            <button className="btn btn-danger-soft" onClick={() => void handleDelete()}>
-              Удалить
+            <button className="btn btn-danger-text" onClick={() => void handleDelete()}>
+              Удалить запись
             </button>
           )}
         </div>

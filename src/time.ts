@@ -58,6 +58,16 @@ export function formatDateTimeShort(value: string | Date): string {
   return `${dayMonthShortFmt.format(d)} ${formatTime(d)}`;
 }
 
+/** «сегодня в 14:22», «вчера в 18:05» или «22 дек. 09:12» */
+export function formatStamp(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso);
+  const day = toDayKey(d);
+  const time = formatTime(d);
+  if (day === toDayKey(now)) return `сегодня в ${time}`;
+  if (day === toDayKey(addDays(now, -1))) return `вчера в ${time}`;
+  return formatDateTimeShort(d);
+}
+
 /** «Сегодня», «Вчера» или «пн, 23 декабря» */
 export function formatDayTitle(key: string, now: Date = new Date()): string {
   const d = parseDayKey(key);

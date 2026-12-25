@@ -3,23 +3,32 @@ import type { Interval } from '../types';
 import { useNow } from '../hooks';
 import { activeInterval, durationMs, recordsOfDay, totalsOf } from '../logic';
 import { startBreak, resumeWork, startWork, stopActive } from '../store';
+import { isSyncConfigured, useSettings } from '../settings';
+import { syncNow, useSyncState } from '../sync';
 import {
   dayKeyOfIso,
   formatDateTimeShort,
   formatDayLong,
   formatDuration,
+  formatStamp,
   formatStopwatch,
   formatTime,
   toDayKey,
 } from '../time';
 import { EditIntervalModal, type EditorState } from './EditIntervalModal';
+import { CloudIcon } from './icons';
 
 interface Props {
   records: Interval[];
+  onOpenSettings: () => void;
 }
 
-export function TodayScreen({ records }: Props) {
+const STALE_MS = 24 * 3600000;
+
+export function TodayScreen({ records, onOpenSettings }: Props) {
   const now = useNow(1000);
+  const settings = useSettings();
+  const sync = useSyncState();
   const [editor, setEditor] = useState<EditorState | null>(null);
   const todayKey = toDayKey(new Date(now));
   const active = activeInterval(records);
@@ -43,12 +52,53 @@ export function TodayScreen({ records }: Props) {
 
   const activeDuration = active ? durationMs(active, now) : 0;
 
+  const configured = isSyncConfigured(settings);
+  const lastSyncMs = sync.lastSyncAt ? Date.parse(sync.lastSyncAt) : null;
+  const showNoCloud = !configured;
+  const showError = configured && sync.status === 'error';
+  const stale =
+    configured && sync.status === 'ok' && lastSyncMs !== null && now - lastSyncMs > STALE_MS;
+  const showCloudOk = configured && !showError && !stale;
+
   return (
     <div>
       <header className="page-head">
         <h1 className="page-title">Сегодня</h1>
         <div className="page-sub">{formatDayLong(todayKey)}</div>
       </header>
+
+      {showNoCloud && (
+        <div className="cloud-banner warn">
+          <div className="cloud-banner-title">Нет облачной копии</div>
+          <div>
+            Данные хранятся только в этом браузере — очистка cookies и данных сайта их удалит. Уже пользовались
+            приложением? Подключите синхронизацию, и записи подтянутся из облака.
+          </div>
+          <button className="btn btn-primary btn-sm" onClick={onOpenSettings}>
+            Настроить синхронизацию
+          </button>
+        </div>
+      )}
+
+      {showError && (
+        <div className="cloud-banner error">
+          <div className="cloud-banner-title">Не удалось сохранить в облако</div>
+          <div>{sync.message ?? 'Проверьте подключение и настройки синхронизации.'}</div>
+          <button className="btn btn-primary btn-sm" onClick={() => void syncNow()}>
+            Повторить
+          </button>
+        </div>
+      )}
+
+      {stale && sync.lastSyncAt && (
+        <div className="cloud-banner warn">
+          <div className="cloud-banner-title">Облачная копия устарела</div>
+          <div>Последняя синхронизация: {formatStamp(sync.lastSyncAt)}.</div>
+          <button className="btn btn-primary btn-sm" onClick={() => void syncNow()}>
+            Синхронизировать
+          </button>
+        </div>
+      )}
 
       <section className="status-card">
         <div className={`status-line ${status}`}>
@@ -62,6 +112,19 @@ export function TodayScreen({ records }: Props) {
           <span>Перерыв {formatDuration(totals.breakMs)}</span>
         </div>
       </section>
+
+      {showCloudOk && (
+        <div className="cloud-ok">
+          <CloudIcon size={14} />
+          <span>
+            {sync.status === 'syncing'
+              ? 'Сохраняем в облако…'
+              : sync.lastSyncAt
+                ? `В облаке: ${formatStamp(sync.lastSyncAt)}`
+                : 'Синхронизация ожидает'}
+          </span>
+        </div>
+      )}
 
       {active && activeDuration > 14 * 3600000 && (
         <div className="hint-warn">
